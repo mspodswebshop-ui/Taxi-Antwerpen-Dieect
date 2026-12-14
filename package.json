@@ -1,0 +1,17 @@
+{
+  "name": "taxi-antwerpen-direct",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Website en beheerpaneel van Taxi Antwerpen Direct",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "compression": "^1.7.5",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
