@@ -262,6 +262,7 @@ app.post('/beheer/opslaan', form, async (req, res, next) => {
     next_.reviews.trustindexId = next_.reviews.trustindexId.replace(/[^A-Za-z0-9]/g, '');
     for (const f of ['googleReviewsUrl', 'facebookUrl', 'instagramUrl']) if (next_.business[f] && !/^https:\/\//.test(next_.business[f])) next_.business[f] = '';
     if (typeof req.body['reviews.items'] === 'string') {
+      const photos = Object.fromEntries((cur.reviews.items || []).map((x) => [x.name, x.img]));
       next_.reviews.items = req.body['reviews.items'].split(/\r?\n/).map((line) => {
         const parts = line.split('|').map((x) => x.trim());
         if (parts.length < 2) return null;
@@ -269,7 +270,7 @@ app.post('/beheer/opslaan', form, async (req, res, next) => {
         const isDate = /^\d{4}-\d{2}-\d{2}$/.test(maybeDate);
         const text = isDate ? rest.join(' | ') : [maybeDate, ...rest].join(' | ');
         if (!name || !text) return null;
-        return { name: clean(name, 80), time: isDate ? Math.floor(Date.parse(maybeDate + 'T12:00:00Z') / 1000) : 0, text: clean(text, 1200) };
+        return { name: clean(name, 80), img: photos[clean(name, 80)] || '', time: isDate ? Math.floor(Date.parse(maybeDate + 'T12:00:00Z') / 1000) : 0, text: clean(text, 1200) };
       }).filter(Boolean).slice(0, 40);
     }
     await store.saveSettings(next_);

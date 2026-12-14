@@ -135,41 +135,12 @@ body.menu-open { overflow: hidden; }
 .service-body h3 { font-family: var(--f-serif); color: var(--gold); text-align: center; font-size: 1.45rem; margin-bottom: .7rem; }
 .service-body p { font-size: .95rem; margin: 0; }
 
-/* ---------- Reviews (Trustindex-stijl) ---------- */
+/* ---------- Reviews (Trustindex-widget, zelfde als oude site) ---------- */
 .reviews { background: #000; color: #fff; padding: clamp(60px, 8vw, 90px) 0; text-align: center; }
-.ti { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center; text-align: left; }
-.ti-summary { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 14px; }
-.ti-label { font-size: 20px; font-weight: 700; letter-spacing: .02em; }
-.ti-summary a { color: #fff; text-decoration: none; }
-.ti-summary a[href]:hover { text-decoration: underline; }
-.ti-stars { display: inline-flex; gap: 2px; }
-.ti-stars svg { width: 17px; height: 17px; }
-.ti-summary .ti-stars svg { width: 26px; height: 26px; }
-.ti-google { font-family: 'Product Sans', Arial, sans-serif; font-size: 30px; letter-spacing: -1px; margin-top: 4px; }
-.ti-google b { font-weight: 500; }
-.ti-slider { position: relative; min-width: 0; }
-.ti-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 14px) / 4); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding: 4px 2px 6px; }
-.ti-track::-webkit-scrollbar { display: none; }
-.ti-card { scroll-snap-align: start; background: #232323; border: 1px solid #2f2f2f; border-radius: 10px; padding: 18px 18px 16px; display: flex; flex-direction: column; min-height: 210px; }
-.ti-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.ti-avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; flex-shrink: 0; }
-.ti-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ti-who strong { font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
-.ti-date { font-size: 12.5px; color: #a3a3a3; }
-.ti-g svg { width: 20px; height: 20px; }
-.ti-rate { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.ti-verified svg { width: 16px; height: 16px; display: block; }
-.ti-text { font-size: 14px; line-height: 1.55; color: #e9e9e9; margin: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.ti-card.expanded .ti-text { -webkit-line-clamp: unset; }
-.ti-more { align-self: flex-start; background: none; border: 0; color: #a3a3a3; font: inherit; font-size: 13px; padding: 6px 0 0; cursor: pointer; }
-.ti-more:hover { color: #fff; }
-.ti-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; color: #000; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, .4); display: grid; place-items: center; padding-bottom: 3px; transition: opacity .2s; }
-.ti-prev { left: -14px; }
-.ti-next { right: -14px; }
-.ti-nav:disabled { opacity: 0; pointer-events: none; }
-.ti-dots { grid-column: 2; display: flex; justify-content: center; gap: 6px; }
-.ti-dots button { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: #555; cursor: pointer; }
-.ti-dots button.on { background: #fff; }
+.reviews .container { width: min(1320px, 100% - 2 * var(--gutter)); }
+.reviews .ti-widget { text-align: left; }
+.reviews .ti-widget a { color: inherit; text-decoration: none; }
+.tad-avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #E6B800; color: #000; font-weight: 700; font-size: 17px; }
 .ti-embed { min-height: 240px; }
 
 /* ---------- Voordelen ---------- */
@@ -263,7 +234,6 @@ address .f-wa .ico { color: var(--wa); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
-  .ti-track { grid-auto-columns: calc((100% - 2 * 14px) / 3); }
   .nav-desktop ul { gap: 14px; }
   .nav-desktop a { font-size: 14px; }
 }
@@ -282,9 +252,6 @@ address .f-wa .ico { color: var(--wa); }
 }
 @media (max-width: 900px) {
   .card-grid, .benefit-grid { grid-template-columns: repeat(2, 1fr); }
-  .ti { grid-template-columns: 1fr; }
-  .ti-dots { grid-column: 1; }
-  .ti-track { grid-auto-columns: calc((100% - 14px) / 2); }
   .faq-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 768px) {
@@ -298,9 +265,6 @@ address .f-wa .ico { color: var(--wa); }
   .breadcrumb ol { margin-top: 10px; }
   .card-grid, .benefit-grid { grid-template-columns: 1fr; }
   .service-body h3 { font-size: 1.6rem; }
-  .ti-track { grid-auto-columns: 88%; }
-  .ti-prev { left: -6px; }
-  .ti-next { right: -6px; }
   .step-list { grid-template-columns: 1fr; }
   .cta { background-size: cover; background-position: center; }
   .cta .btn-row { flex-direction: column; align-items: stretch; }
