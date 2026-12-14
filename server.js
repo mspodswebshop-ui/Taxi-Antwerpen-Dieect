@@ -4,8 +4,9 @@ const crypto = require('crypto');
 const express = require('express');
 const compression = require('compression');
 const { createStore, today, daysAgo } = require('./lib/store');
-const { DEFAULT_SETTINGS, LOCATIONS } = require('./lib/content');
-const { renderHome, renderLocation, render404 } = require('./lib/render');
+const { DEFAULT_SETTINGS, LOCATIONS, SERVICE_PAGES } = require('./lib/content');
+const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied'];
+const { renderHome, renderLocation, renderWerkgebied, render404 } = require('./lib/render');
 const admin = require('./lib/admin');
 
 const PORT = process.env.PORT || 3000;
@@ -70,7 +71,11 @@ app.get('/', async (req, res, next) => {
   try { sendHtml(res, renderHome(await getSettings(), SITE_URL)); } catch (e) { next(e); }
 });
 
-for (const loc of LOCATIONS) {
+app.get('/werkgebied', async (req, res, next) => {
+  try { sendHtml(res, renderWerkgebied(await getSettings(), SITE_URL)); } catch (e) { next(e); }
+});
+
+for (const loc of [...LOCATIONS, ...SERVICE_PAGES]) {
   app.get('/' + loc.slug, async (req, res, next) => {
     try { sendHtml(res, renderLocation(await getSettings(), SITE_URL, loc)); } catch (e) { next(e); }
   });
@@ -85,7 +90,7 @@ app.get('/robots.txt', (req, res) => {
 
 app.get('/sitemap.xml', (req, res) => {
   const d = new Date().toISOString().slice(0, 10);
-  const urls = [{ loc: '/', p: '1.0' }, ...LOCATIONS.map((l) => ({ loc: '/' + l.slug, p: '0.8' }))];
+  const urls = [{ loc: '/', p: '1.0' }, ...EXTRA_PATHS.map((loc) => ({ loc, p: '0.9' })), ...LOCATIONS.map((l) => ({ loc: '/' + l.slug, p: '0.8' }))];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls.map((u) => `  <url><loc>${SITE_URL}${u.loc}</loc><lastmod>${d}</lastmod><changefreq>weekly</changefreq><priority>${u.p}</priority>${u.loc === '/' ? `<image:image><image:loc>${SITE_URL}/img/taxi-antwerpen-mercedes-nacht.webp</image:loc></image:image>` : ''}</url>`).join('\n')}
@@ -103,14 +108,14 @@ app.get('/site.webmanifest', async (req, res) => {
 
 app.get('/llms.txt', async (req, res) => {
   const s = await getSettings(); const b = s.business;
-  res.type('text/plain').send(`# ${b.name}\n\n> ${s.seo.description}\n\n- Telefoon/WhatsApp: ${b.phoneDisplay}\n- E-mail: ${b.email}\n- Adres: ${b.street}, ${b.postalCode} ${b.city}\n- Beschikbaar: 24/7\n\n## Pagina's\n- [Home](${SITE_URL}/)\n${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}\n`);
+  res.type('text/plain').send(`# ${b.name}\n\n> ${s.seo.description}\n\n- Telefoon/WhatsApp: ${b.phoneDisplay}\n- E-mail: ${b.email}\n- Adres: ${b.street}, ${b.postalCode} ${b.city}\n- Beschikbaar: 24/7\n\n## Pagina's\n- [Home](${SITE_URL}/)\n${SERVICE_PAGES.map((l) => `- [${l.crumb}](${SITE_URL}/${l.slug})`).join('\n')}\n- [Werkgebied](${SITE_URL}/werkgebied)\n${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}\n`);
 });
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
 /* ---------- Teller ---------- */
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless|preview|monitor|curl|wget|python|axios|node-fetch/i;
-const KNOWN_PATHS = new Set(['/', ...LOCATIONS.map((l) => '/' + l.slug)]);
+const KNOWN_PATHS = new Set(['/', ...EXTRA_PATHS, ...LOCATIONS.map((l) => '/' + l.slug)]);
 const CLICKS = new Set(['whatsapp', 'phone', 'email']);
 const ownHost = new URL(SITE_URL).hostname.replace(/^www\./, '');
 

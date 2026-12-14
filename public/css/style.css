@@ -169,9 +169,12 @@ body.menu-open { overflow: hidden; }
 /* ---------- Werkgebied ---------- */
 .area { padding: clamp(30px, 5vw, 50px) 0 10px; }
 .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.chips a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; border: 1.5px solid var(--gold); color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; transition: background .2s, color .2s; }
-.chips a .ico { color: var(--gold); }
+.chips a, .chips span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; border: 1.5px solid var(--gold); color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; transition: background .2s, color .2s; }
+.chips a .ico, .chips span .ico { color: var(--gold); }
 .chips a:hover, .chips a[aria-current="page"] { background: #000; color: #fff; border-color: #000; }
+.chips span { border-color: #e7e1cc; }
+.area-more { margin: 22px 0 0; }
+.area-alt { background: #faf8f1; padding-bottom: clamp(30px, 5vw, 50px); }
 
 /* ---------- FAQ ---------- */
 .faq { padding: clamp(50px, 7vw, 90px) 0; }
