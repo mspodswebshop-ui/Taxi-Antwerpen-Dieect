@@ -11,7 +11,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: SITE_URL
-        value: https://taxiantwerpendirect.be
+        value: https://www.taxiantwerpendirect.be
       - key: ADMIN_PASSWORD
         sync: false
       - key: SESSION_SECRET

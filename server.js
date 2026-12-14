@@ -13,6 +13,7 @@ const SITE_URL = (process.env.SITE_URL || 'https://taxiantwerpendirect.be').repl
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('tad:' + ADMIN_PASSWORD).digest('hex');
 const COOKIE = 'tad_beheer';
+const CANON_HOST = new URL(SITE_URL).host.toLowerCase();
 const PROD = process.env.NODE_ENV === 'production';
 
 const store = createStore();
@@ -44,9 +45,11 @@ app.use((req, res, next) => {
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   });
   if (PROD) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  // www → zonder www (één versie voor Google)
-  const host = req.headers.host || '';
-  if (host.startsWith('www.')) return res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`);
+  // Eén versie voor Google: de andere variant (met/zonder www) doorsturen naar SITE_URL
+  const host = (req.headers.host || '').toLowerCase();
+  if (host !== CANON_HOST && host.replace(/^www\./, '') === CANON_HOST.replace(/^www\./, '')) {
+    return res.redirect(301, `https://${CANON_HOST}${req.originalUrl}`);
+  }
   // trailing slash weg (behalve homepage)
   if (req.path.length > 1 && req.path.endsWith('/') && req.method === 'GET') {
     const q = req.originalUrl.slice(req.path.length);

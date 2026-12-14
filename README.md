@@ -19,7 +19,7 @@ Snelle Node.js-site zonder WordPress, met hetzelfde design als de vorige site.
 |---|---|
 | `ADMIN_PASSWORD` | Wachtwoord voor `/beheer` (verplicht om het beheer te gebruiken) |
 | `DATABASE_URL` | Postgres-database, zodat teller en instellingen bewaard blijven |
-| `SITE_URL` | Hoofdadres van de site, standaard `https://taxiantwerpendirect.be` |
+| `SITE_URL` | Hoofdadres van de site, standaard `https://www.taxiantwerpendirect.be` |
 | `SESSION_SECRET` | Willekeurige geheime tekst voor de inlog-cookie |
 
 Zonder `DATABASE_URL` wordt alles in `data/site.json` bewaard (op Render gratis gaat dat verloren bij een herstart).
@@ -37,4 +37,4 @@ Open daarna http://localhost:3000 en http://localhost:3000/beheer.
 
 `render.yaml` beschrijft de dienst. Na het koppelen van de domeinnaam in Render:
 1. zet `SITE_URL` op het echte adres;
-2. dien `https://taxiantwerpendirect.be/sitemap.xml` in bij Google Search Console.
+2. dien `https://www.taxiantwerpendirect.be/sitemap.xml` in bij Google Search Console.
