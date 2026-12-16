@@ -248,7 +248,7 @@ app.post('/beheer/assistent', express.json({ limit: '64kb' }), async (req, res) 
   if (now - last < 3000) return res.status(429).json({ error: 'Even wachten tot het vorige antwoord binnen is.' });
   aiRecent.set('admin', now);
   try {
-    const out = await assistant.chat({ store, today: today(), settings: await getSettings(), stats: await buildStats(), siteUrl: SITE_URL, messages: req.body && req.body.messages });
+    const out = await assistant.chat({ store, today: today(), settings: await getSettings(), stats: await buildStats(), siteUrl: SITE_URL, messages: req.body && req.body.messages, mode: req.body && req.body.mode });
     res.json(out);
   } catch (e) {
     console.error('assistent', e);
