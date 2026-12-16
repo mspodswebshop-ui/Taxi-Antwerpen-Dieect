@@ -19,6 +19,9 @@ Snelle Node.js-site zonder WordPress, met hetzelfde design als de vorige site.
 |---|---|
 | `ADMIN_PASSWORD` | Wachtwoord voor `/beheer` (verplicht om het beheer te gebruiken) |
 | `DATABASE_URL` | Postgres-database, zodat teller en instellingen bewaard blijven |
+| `ANTHROPIC_API_KEY` | Sleutel van console.anthropic.com voor de AI-assistent in het beheer (leeg = assistent uit) |
+| `AI_BUDGET_EUR` | Harde maandlimiet voor de AI-assistent (standaard `2`) |
+| `AI_MODEL` | Claude-model voor de assistent (standaard `claude-opus-5-5`) |
 | `SITE_URL` | Hoofdadres van de site, standaard `https://www.taxiantwerpendirect.be` |
 | `SESSION_SECRET` | Willekeurige geheime tekst voor de inlog-cookie |
 

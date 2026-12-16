@@ -8,6 +8,7 @@ const { DEFAULT_SETTINGS, LOCATIONS, SERVICE_PAGES } = require('./lib/content');
 const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied'];
 const { renderHome, renderLocation, renderWerkgebied, render404 } = require('./lib/render');
 const admin = require('./lib/admin');
+const assistant = require('./lib/assistant');
 
 const PORT = process.env.PORT || 3000;
 const SITE_URL = (process.env.SITE_URL || 'https://www.taxiantwerpendirect.be').replace(/\/$/, '');
@@ -220,7 +221,7 @@ app.get('/beheer', async (req, res, next) => {
   noStore(res);
   try {
     if (!isAdmin(req)) return res.type('html').send(admin.loginPage({ disabled: !ADMIN_PASSWORD }));
-    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1' }));
+    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1', ai: assistant.budgetInfo(await assistant.spentThisMonth(store, today())) }));
   } catch (e) { next(e); }
 });
 
@@ -236,6 +237,23 @@ app.post('/beheer/inloggen', form, (req, res) => {
   }
   res.set('Set-Cookie', `${COOKIE}=${encodeURIComponent(makeToken())}; Path=/beheer; HttpOnly; SameSite=Strict; Max-Age=604800${PROD ? '; Secure' : ''}`);
   res.redirect(303, '/beheer');
+});
+
+// AI-assistent (alleen voor de ingelogde beheerder)
+const aiRecent = new Map();
+app.post('/beheer/assistent', express.json({ limit: '64kb' }), async (req, res) => {
+  noStore(res);
+  if (!isAdmin(req) || !sameOrigin(req)) return res.status(403).json({ error: 'Geen toegang. Log opnieuw in.' });
+  const now = Date.now(); const last = aiRecent.get('admin') || 0;
+  if (now - last < 3000) return res.status(429).json({ error: 'Even wachten tot het vorige antwoord binnen is.' });
+  aiRecent.set('admin', now);
+  try {
+    const out = await assistant.chat({ store, today: today(), settings: await getSettings(), stats: await buildStats(), siteUrl: SITE_URL, messages: req.body && req.body.messages });
+    res.json(out);
+  } catch (e) {
+    console.error('assistent', e);
+    res.status(500).json({ error: 'Er ging iets mis. Probeer het opnieuw.' });
+  }
 });
 
 app.post('/beheer/uitloggen', (req, res) => {

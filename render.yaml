@@ -16,5 +16,9 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AI_BUDGET_EUR
+        value: "2"
       - key: DATABASE_URL
         sync: false
