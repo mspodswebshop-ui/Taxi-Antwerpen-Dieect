@@ -15,6 +15,7 @@
     "@anthropic-ai/sdk": "^1.22.0",
     "compression": "^1.7.5",
     "express": "^4.21.2",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "web-push": "^3.6.7"
   }
 }

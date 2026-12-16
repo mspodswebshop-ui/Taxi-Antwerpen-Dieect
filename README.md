@@ -22,6 +22,7 @@ Snelle Node.js-site zonder WordPress, met hetzelfde design als de vorige site.
 | `ANTHROPIC_API_KEY` | Sleutel van console.anthropic.com voor de AI-assistent in het beheer (leeg = assistent uit) |
 | `AI_BUDGET_EUR` | Harde maandlimiet voor de AI-assistent (standaard `2`) |
 | `AI_MODEL` | Claude-model voor de assistent (standaard `claude-opus-5-5`) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Sleutels voor live meldingen op de telefoon (maak ze met `npx web-push generate-vapid-keys`) |
 | `SITE_URL` | Hoofdadres van de site, standaard `https://www.taxiantwerpendirect.be` |
 | `SESSION_SECRET` | Willekeurige geheime tekst voor de inlog-cookie |
 

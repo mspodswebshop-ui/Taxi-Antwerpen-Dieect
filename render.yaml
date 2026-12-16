@@ -20,5 +20,9 @@ services:
         sync: false
       - key: AI_BUDGET_EUR
         value: "2"
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false

@@ -9,6 +9,7 @@ const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied'];
 const { renderHome, renderLocation, renderWerkgebied, render404 } = require('./lib/render');
 const admin = require('./lib/admin');
 const assistant = require('./lib/assistant');
+const { createNotifier, validSub } = require('./lib/notify');
 
 const PORT = process.env.PORT || 3000;
 const SITE_URL = (process.env.SITE_URL || 'https://www.taxiantwerpendirect.be').replace(/\/$/, '');
@@ -36,6 +37,17 @@ async function getSettings() {
   if (!settingsCache) settingsCache = merge(DEFAULT_SETTINGS, await store.getSettings());
   return settingsCache;
 }
+// Meldingen bewaren alleen hun eigen deel (abonnementen en voorkeuren) in de opgeslagen instellingen.
+const notifier = createNotifier({
+  siteUrl: SITE_URL,
+  getSettings,
+  saveSettings: async (s) => {
+    const raw = (await store.getSettings()) || {};
+    raw.notify = s.notify;
+    await store.saveSettings(raw);
+    settingsCache = null;
+  },
+});
 
 /* ---------- Beveiliging & redirects ---------- */
 app.use((req, res, next) => {
@@ -128,7 +140,7 @@ app.post('/api/track', express.json({ limit: '2kb', type: ['application/json', '
     const b = req.body || {};
     const day = today();
     if (b.t === 'click') {
-      if (CLICKS.has(b.k)) await store.incr(day, 'click', b.k);
+      if (CLICKS.has(b.k)) { await store.incr(day, 'click', b.k); notifier.click({ kind: b.k, path: KNOWN_PATHS.has(b.p) ? b.p : '/' }); }
       return;
     }
     if (b.t !== 'pageview') return;
@@ -150,6 +162,7 @@ app.post('/api/track', express.json({ limit: '2kb', type: ['application/json', '
         }
       } catch (_) { /* ongeldige referrer */ }
       await store.incr(day, 'ref', ref);
+      notifier.visitor({ ref, path: p });
     }
   } catch (e) { console.error('track', e.message); }
 });
@@ -221,7 +234,7 @@ app.get('/beheer', async (req, res, next) => {
   noStore(res);
   try {
     if (!isAdmin(req)) return res.type('html').send(admin.loginPage({ disabled: !ADMIN_PASSWORD }));
-    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1', ai: assistant.budgetInfo(await assistant.spentThisMonth(store, today())) }));
+    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1', ai: assistant.budgetInfo(await assistant.spentThisMonth(store, today())), push: { enabled: notifier.enabled(), publicKey: notifier.publicKey, prefs: notifier.prefs(await getSettings()), count: notifier.count(await getSettings()) } }));
   } catch (e) { next(e); }
 });
 
@@ -254,6 +267,46 @@ app.post('/beheer/assistent', express.json({ limit: '64kb' }), async (req, res) 
     console.error('assistent', e);
     res.status(500).json({ error: 'Er ging iets mis. Probeer het opnieuw.' });
   }
+});
+
+// Live meldingen (Web Push)
+app.get('/beheer-sw.js', (req, res) => {
+  res.set({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/beheer' });
+  res.send(`self.addEventListener('push',function(e){var d={};try{d=e.data.json()}catch(_){d={title:'Taxi Antwerpen Direct',body:e.data&&e.data.text()}}
+e.waitUntil(self.registration.showNotification(d.title||'Taxi Antwerpen Direct',{body:d.body||'',icon:'/icon-192.png',badge:'/favicon-48.png',tag:d.tag||'tad',renotify:true,data:{url:d.url||'/beheer'}}));});
+self.addEventListener('notificationclick',function(e){e.notification.close();var u=(e.notification.data&&e.notification.data.url)||'/beheer';
+e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(l){for(var i=0;i<l.length;i++){if(l[i].url.indexOf('/beheer')>-1&&u.charAt(0)==='/'){l[i].navigate(u);return l[i].focus();}}return clients.openWindow(u);}));});`);
+});
+app.get('/beheer.webmanifest', (req, res) => {
+  res.type('application/manifest+json').send(JSON.stringify({ name: 'Beheer Taxi Antwerpen Direct', short_name: 'TAD Beheer', lang: 'nl-BE', start_url: '/beheer', scope: '/beheer', display: 'standalone', background_color: '#000000', theme_color: '#000000',
+    icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }));
+});
+const pushJson = express.json({ limit: '8kb' });
+function adminOnly(req, res) {
+  noStore(res);
+  if (!isAdmin(req) || !sameOrigin(req)) { res.status(403).json({ error: 'Geen toegang. Log opnieuw in.' }); return false; }
+  return true;
+}
+app.post('/beheer/meldingen/aan', pushJson, async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  if (!notifier.enabled()) return res.status(503).json({ error: 'Meldingen zijn nog niet ingesteld op de server.' });
+  if (!validSub(req.body)) return res.status(400).json({ error: 'Ongeldig toestel.' });
+  await notifier.subscribe({ endpoint: req.body.endpoint, keys: { p256dh: req.body.keys.p256dh, auth: req.body.keys.auth } });
+  res.json({ ok: true, count: notifier.count(await getSettings()) });
+});
+app.post('/beheer/meldingen/uit', pushJson, async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  if (req.body && typeof req.body.endpoint === 'string') await notifier.unsubscribe(req.body.endpoint);
+  res.json({ ok: true, count: notifier.count(await getSettings()) });
+});
+app.post('/beheer/meldingen/instellingen', pushJson, async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  res.json({ ok: true, prefs: await notifier.savePrefs(req.body || {}) });
+});
+app.post('/beheer/meldingen/test', async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  const r = await notifier.test();
+  res.json({ ok: r.sent > 0, ...r });
 });
 
 app.post('/beheer/uitloggen', (req, res) => {
