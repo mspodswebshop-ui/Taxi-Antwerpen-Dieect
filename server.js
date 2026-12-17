@@ -124,7 +124,11 @@ app.get('/llms.txt', async (req, res) => {
   res.type('text/plain').send(`# ${b.name}\n\n> ${s.seo.description}\n\n- Telefoon/WhatsApp: ${b.phoneDisplay}\n- E-mail: ${b.email}\n- Adres: ${b.street}, ${b.postalCode} ${b.city}\n- Beschikbaar: 24/7\n\n## Pagina's\n- [Home](${SITE_URL}/)\n${SERVICE_PAGES.map((l) => `- [${l.crumb}](${SITE_URL}/${l.slug})`).join('\n')}\n- [Werkgebied](${SITE_URL}/werkgebied)\n${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}\n`);
 });
 
-app.get('/healthz', (req, res) => res.send('ok'));
+// Voor uptime-controle (bv. UptimeRobot): controleert ook of de database antwoordt.
+app.get('/healthz', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try { await store.ping(); res.send('ok'); } catch (e) { res.status(503).send('database niet bereikbaar'); }
+});
 
 /* ---------- Teller ---------- */
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless|preview|monitor|curl|wget|python|axios|node-fetch/i;
@@ -165,6 +169,43 @@ app.post('/api/track', express.json({ limit: '2kb', type: ['application/json', '
       notifier.visitor({ ref, path: p });
     }
   } catch (e) { console.error('track', e.message); }
+});
+
+const BOOT_AT = Date.now();
+async function serverInfo() {
+  let dbOk = true;
+  try { await store.ping(); } catch (_) { dbOk = false; }
+  const rows = dbOk ? await store.rows(daysAgo(6)) : [];
+  const starts = { today: 0, d7: 0 };
+  for (const r of rows) if (r.metric === 'server' && r.key === 'start') { starts.d7 += Number(r.count); if (r.day === today()) starts.today += Number(r.count); }
+  const pw = ADMIN_PASSWORD;
+  const strong = pw.length >= 14 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw);
+  return {
+    dbOk, starts, siteUrl: SITE_URL,
+    uptimeMs: Date.now() - BOOT_AT,
+    version: (process.env.RENDER_GIT_COMMIT || 'lokaal').slice(0, 7),
+    region: process.env.RENDER ? 'Render · Frankfurt' : 'lokaal',
+    checks: [
+      [PROD && SITE_URL.startsWith('https://'), 'Beveiligde verbinding (https) en HSTS staan aan.'],
+      [dbOk && store.kind.startsWith('Postgres'), 'Gegevens staan veilig in de database (met automatische back-ups).'],
+      [!!process.env.SESSION_SECRET, 'Inlog-sessies zijn versleuteld met een eigen geheime sleutel.'],
+      [true, 'Inloggen wordt 15 minuten geblokkeerd na 8 foute pogingen.'],
+      [true, 'Het beheer is verborgen voor Google (noindex).'],
+      [strong, strong ? 'Beheerwachtwoord is sterk.' : 'Beheerwachtwoord is zwak: kies er een van minstens 14 tekens met hoofdletters, kleine letters en cijfers (Render → Environment → ADMIN_PASSWORD).'],
+    ],
+  };
+}
+
+app.get('/beheer/backup', async (req, res, next) => {
+  noStore(res);
+  if (!isAdmin(req)) return res.redirect(303, '/beheer');
+  try {
+    const data = await store.dump();
+    const settings = { ...(data.settings || {}) };
+    if (settings.notify) settings.notify = { ...settings.notify, subs: [] }; // telefoon-abonnementen niet mee
+    res.set('Content-Disposition', `attachment; filename="taxi-antwerpen-backup-${today()}.json"`);
+    res.type('application/json').send(JSON.stringify({ gemaakt: new Date().toISOString(), site: SITE_URL, settings, stats: data.stats }, null, 2));
+  } catch (e) { next(e); }
 });
 
 async function buildStats() {
@@ -234,7 +275,7 @@ app.get('/beheer', async (req, res, next) => {
   noStore(res);
   try {
     if (!isAdmin(req)) return res.type('html').send(admin.loginPage({ disabled: !ADMIN_PASSWORD }));
-    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1', ai: assistant.budgetInfo(await assistant.spentThisMonth(store, today())), push: { enabled: notifier.enabled(), publicKey: notifier.publicKey, prefs: notifier.prefs(await getSettings()), count: notifier.count(await getSettings()) } }));
+    res.type('html').send(admin.dashboard({ settings: await getSettings(), stats: await buildStats(), storeKind: store.kind, siteUrl: SITE_URL, saved: req.query.opgeslagen === '1', ai: assistant.budgetInfo(await assistant.spentThisMonth(store, today())), push: { enabled: notifier.enabled(), publicKey: notifier.publicKey, prefs: notifier.prefs(await getSettings()), count: notifier.count(await getSettings()) }, server: await serverInfo() }));
   } catch (e) { next(e); }
 });
 
@@ -363,5 +404,6 @@ app.use((err, req, res, _next) => {
 });
 
 store.init().then(() => {
+  store.incr(today(), 'server', 'start').catch(() => {});
   app.listen(PORT, () => console.log(`Taxi Antwerpen Direct draait op poort ${PORT} (opslag: ${store.kind})`));
 }).catch((e) => { console.error('Opslag kon niet starten:', e); process.exit(1); });
