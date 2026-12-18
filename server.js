@@ -5,8 +5,10 @@ const express = require('express');
 const compression = require('compression');
 const { createStore, today, daysAgo } = require('./lib/store');
 const { DEFAULT_SETTINGS, LOCATIONS, SERVICE_PAGES } = require('./lib/content');
+const { POSTS } = require('./lib/blog');
 const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied'];
-const { renderHome, renderLocation, renderWerkgebied, render404 } = require('./lib/render');
+const BLOG_PATHS = ['/blog', ...POSTS.map((p) => '/blog/' + p.slug)];
+const { renderHome, renderLocation, renderWerkgebied, renderBlogIndex, renderBlogPost, render404 } = require('./lib/render');
 const admin = require('./lib/admin');
 const assistant = require('./lib/assistant');
 const { createNotifier, validSub } = require('./lib/notify');
@@ -88,6 +90,14 @@ app.get('/werkgebied', async (req, res, next) => {
   try { sendHtml(res, renderWerkgebied(await getSettings(), SITE_URL)); } catch (e) { next(e); }
 });
 
+app.get('/blog', async (req, res, next) => {
+  try { sendHtml(res, renderBlogIndex(await getSettings(), SITE_URL)); } catch (e) { next(e); }
+});
+for (const post of POSTS) {
+  app.get('/blog/' + post.slug, async (req, res, next) => {
+    try { sendHtml(res, renderBlogPost(await getSettings(), SITE_URL, post)); } catch (e) { next(e); }
+  });
+}
 for (const loc of [...LOCATIONS, ...SERVICE_PAGES]) {
   app.get('/' + loc.slug, async (req, res, next) => {
     try { sendHtml(res, renderLocation(await getSettings(), SITE_URL, loc)); } catch (e) { next(e); }
@@ -103,10 +113,10 @@ app.get('/robots.txt', (req, res) => {
 
 app.get('/sitemap.xml', (req, res) => {
   const d = new Date().toISOString().slice(0, 10);
-  const urls = [{ loc: '/', p: '1.0' }, ...EXTRA_PATHS.map((loc) => ({ loc, p: '0.9' })), ...LOCATIONS.map((l) => ({ loc: '/' + l.slug, p: '0.8' }))];
+  const urls = [{ loc: '/', p: '1.0' }, ...EXTRA_PATHS.map((loc) => ({ loc, p: '0.9' })), ...LOCATIONS.map((l) => ({ loc: '/' + l.slug, p: '0.8' })), { loc: '/blog', p: '0.7' }, ...POSTS.map((p) => ({ loc: '/blog/' + p.slug, p: '0.6', lastmod: p.updated }))];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-${urls.map((u) => `  <url><loc>${SITE_URL}${u.loc}</loc><lastmod>${d}</lastmod><changefreq>weekly</changefreq><priority>${u.p}</priority>${u.loc === '/' ? `<image:image><image:loc>${SITE_URL}/img/taxi-antwerpen-mercedes-nacht.webp</image:loc></image:image>` : ''}</url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${SITE_URL}${u.loc}</loc><lastmod>${u.lastmod || d}</lastmod><changefreq>weekly</changefreq><priority>${u.p}</priority>${u.loc === '/' ? `<image:image><image:loc>${SITE_URL}/img/taxi-antwerpen-mercedes-nacht.webp</image:loc></image:image>` : ''}</url>`).join('\n')}
 </urlset>`);
 });
 
@@ -121,10 +131,40 @@ app.get('/site.webmanifest', async (req, res) => {
 
 app.get('/llms.txt', async (req, res) => {
   const s = await getSettings(); const b = s.business;
-  res.type('text/plain').send(`# ${b.name}\n\n> ${s.seo.description}\n\n- Telefoon/WhatsApp: ${b.phoneDisplay}\n- E-mail: ${b.email}\n- Adres: ${b.street}, ${b.postalCode} ${b.city}\n- Beschikbaar: 24/7\n\n## Pagina's\n- [Home](${SITE_URL}/)\n${SERVICE_PAGES.map((l) => `- [${l.crumb}](${SITE_URL}/${l.slug})`).join('\n')}\n- [Werkgebied](${SITE_URL}/werkgebied)\n${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}\n`);
+  const { PRICES, CAR } = require('./lib/blog');
+  res.type('text/plain').send(`# ${b.name}
+
+> ${s.seo.description}
+
+## Contact
+- Telefoon/WhatsApp: ${b.phoneDisplay}
+- E-mail: ${b.email}
+- Adres: ${b.street}, ${b.postalCode} ${b.city}
+- Beschikbaar: 24/7, op voorhand of last minute (binnen Antwerpen vaak binnen enkele minuten)
+
+## Feiten
+- Wagen: ${CAR}, maximaal 4 passagiers, 3 grote en 3 kleine koffers
+- Zitverhoger aanwezig; een opvouwbare rolstoel kan mee in de koffer
+- Prijs: op de meter of vooraf een vaste prijs
+- Betalen: cash, Bancontact, bankkaart, Payconiq, instant overschrijving; bedrijven op factuur
+- Bevestiging via WhatsApp, e-mail of telefoon; live locatie en nummerplaat via WhatsApp
+- Luchthaven: vluchten worden online gevolgd; ophalen aan de Kiss & Ride
+- Vergeten voorwerpen worden teruggebracht naar de klant
+
+## Richtprijzen vanaf Antwerpen
+${PRICES.map((p) => `- ${p.to}: €${p.eur}`).join('\n')}
+
+## Pagina's
+- [Home](${SITE_URL}/)
+${SERVICE_PAGES.map((l) => `- [${l.crumb}](${SITE_URL}/${l.slug})`).join('\n')}
+- [Werkgebied](${SITE_URL}/werkgebied)
+${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}
+
+## Blog
+${POSTS.map((p) => `- [${p.h1}](${SITE_URL}/blog/${p.slug})`).join('\n')}
+`);
 });
 
-// Voor uptime-controle (bv. UptimeRobot): controleert ook of de database antwoordt.
 app.get('/healthz', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try { await store.ping(); res.send('ok'); } catch (e) { res.status(503).send('database niet bereikbaar'); }
@@ -132,7 +172,7 @@ app.get('/healthz', async (req, res) => {
 
 /* ---------- Teller ---------- */
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headless|preview|monitor|curl|wget|python|axios|node-fetch/i;
-const KNOWN_PATHS = new Set(['/', ...EXTRA_PATHS, ...LOCATIONS.map((l) => '/' + l.slug)]);
+const KNOWN_PATHS = new Set(['/', ...EXTRA_PATHS, ...BLOG_PATHS, ...LOCATIONS.map((l) => '/' + l.slug)]);
 const CLICKS = new Set(['whatsapp', 'phone', 'email']);
 const ownHost = new URL(SITE_URL).hostname.replace(/^www\./, '');
 
