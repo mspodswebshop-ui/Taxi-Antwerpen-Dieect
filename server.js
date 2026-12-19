@@ -6,9 +6,9 @@ const compression = require('compression');
 const { createStore, today, daysAgo } = require('./lib/store');
 const { DEFAULT_SETTINGS, LOCATIONS, SERVICE_PAGES } = require('./lib/content');
 const { POSTS } = require('./lib/blog');
-const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied'];
+const EXTRA_PATHS = [...SERVICE_PAGES.map((p) => '/' + p.slug), '/werkgebied', '/veelgestelde-vragen'];
 const BLOG_PATHS = ['/blog', ...POSTS.map((p) => '/blog/' + p.slug)];
-const { renderHome, renderLocation, renderWerkgebied, renderBlogIndex, renderBlogPost, render404 } = require('./lib/render');
+const { renderHome, renderLocation, renderWerkgebied, renderBlogIndex, renderBlogPost, renderFaqPage, render404 } = require('./lib/render');
 const admin = require('./lib/admin');
 const assistant = require('./lib/assistant');
 const { createNotifier, validSub } = require('./lib/notify');
@@ -90,6 +90,9 @@ app.get('/werkgebied', async (req, res, next) => {
   try { sendHtml(res, renderWerkgebied(await getSettings(), SITE_URL)); } catch (e) { next(e); }
 });
 
+app.get('/veelgestelde-vragen', async (req, res, next) => {
+  try { sendHtml(res, renderFaqPage(await getSettings(), SITE_URL)); } catch (e) { next(e); }
+});
 app.get('/blog', async (req, res, next) => {
   try { sendHtml(res, renderBlogIndex(await getSettings(), SITE_URL)); } catch (e) { next(e); }
 });
@@ -158,6 +161,7 @@ ${PRICES.map((p) => `- ${p.to}: €${p.eur}`).join('\n')}
 - [Home](${SITE_URL}/)
 ${SERVICE_PAGES.map((l) => `- [${l.crumb}](${SITE_URL}/${l.slug})`).join('\n')}
 - [Werkgebied](${SITE_URL}/werkgebied)
+- [Veelgestelde vragen](${SITE_URL}/veelgestelde-vragen)
 ${LOCATIONS.map((l) => `- [Taxi ${l.short}](${SITE_URL}/${l.slug})`).join('\n')}
 
 ## Blog
